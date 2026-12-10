@@ -8,6 +8,7 @@ Configuration is read exclusively from environment variables. Defaults below are
 |---|---|---|
 | `PORT` | `3000` | HTTP port the server listens on. |
 | `NODE_ENV` | `production` (in the image) | Node environment. |
+| `TASK_API_URL` | _(unset: the page shows the load-failure text and creating fails)_ | Base URL of the Task API, read on the server only. Set to `http://taskboard40-api` by the gitops repo. |
 
 ## Observability
 
