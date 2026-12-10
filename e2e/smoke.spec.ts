@@ -19,10 +19,12 @@ test("AC-001.1 AC-001.2 AC-001.6 the start page shows the form and a list, an em
   await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Title" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add task" })).toBeVisible();
-  const outcome = page
+  // Scoped to the "Tasks" section (region named by its h2), so the header's nav list cannot match.
+  const tasks = page.getByRole("region", { name: "Tasks" });
+  const outcome = tasks
     .getByRole("list")
-    .or(page.getByText("No tasks yet"))
-    .or(page.getByText("Tasks could not be loaded. Please try again later."));
+    .or(tasks.getByText("No tasks yet"))
+    .or(tasks.getByText("Tasks could not be loaded. Please try again later."));
   await expect(outcome.first()).toBeVisible();
 });
 
