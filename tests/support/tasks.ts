@@ -1,11 +1,12 @@
+import { resolve } from "node:path";
 import { vi } from "vitest";
 
-// Loads a module by relative path at run time. A module that does not exist yet gives an assertion
+// Loads a module by path relative to tests/ at run time. A module that does not exist yet gives an assertion
 // failure in the test ("the module exists") instead of a transform error for the whole file.
 export async function load<T = Record<string, unknown>>(path: string): Promise<T> {
   let mod: T | undefined;
   try {
-    mod = (await import(/* @vite-ignore */ path)) as T;
+    mod = (await import(/* @vite-ignore */ resolve(import.meta.dirname, "..", path))) as T;
   } catch {
     mod = undefined;
   }
