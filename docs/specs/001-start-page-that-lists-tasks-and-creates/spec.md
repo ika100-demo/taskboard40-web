@@ -1,7 +1,7 @@
 ---
 spec_id: 001-start-page-that-lists-tasks-and-creates
 title: Start page that lists tasks and creates a task through the Task API
-status: building
+status: done
 priority: P1
 shape: web-nextjs
 parent: ika100-demo/taskboard40-gitops:001-persistent-tasks-in-postgres-with-a-web
@@ -174,3 +174,4 @@ loads, and a `@writes` check that creates a `smoke-<uuid>` task (dev only).
 - 2026-12-10 created from the system plan, with its criteria (spec 147)
 - 2026-12-10 approved
 - 2026-12-10 building
+- 2026-12-10 done
