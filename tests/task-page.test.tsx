@@ -84,32 +84,28 @@ describe("start page when tasks cannot be loaded", () => {
     expectLoadFailure();
   });
 
-  it("AC-001.6 gives up after 5 seconds without an answer", async () => {
-    vi.useFakeTimers();
-    try {
-      stubApi(
-        () =>
-          new Promise<Response>(() => {
-            /* never answers */
-          }),
-      );
-      // Honour the abort signal the way real fetch does.
+  it(
+    "AC-001.6 gives up after 5 seconds without an answer",
+    async () => {
+      // Real timers: the native AbortSignal.timeout is not driven by fake timers.
+      let signal: AbortSignal | null | undefined;
       const fetchStub = vi.fn(
         (_url: unknown, init?: RequestInit) =>
           new Promise<Response>((_resolve, reject) => {
+            signal = init?.signal;
             init?.signal?.addEventListener("abort", () => reject(init.signal?.reason ?? new Error("aborted")));
           }),
       );
       process.env.TASK_API_URL = "http://task-api.test";
       vi.stubGlobal("fetch", fetchStub);
-      const mod = await load<{ default: () => Promise<React.ReactElement> }>("../app/page");
-      const pending = mod.default();
-      await vi.advanceTimersByTimeAsync(5100);
-      render(await pending);
+      const started = Date.now();
+      await renderPage();
       expect(fetchStub).toHaveBeenCalled();
+      expect(signal).toBeInstanceOf(AbortSignal);
+      expect(signal?.aborted).toBe(true);
+      expect(Date.now() - started).toBeGreaterThanOrEqual(4500);
       expect(screen.getByText(LOAD_FAILED)).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+    },
+    15_000,
+  );
 });

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -69,6 +72,29 @@ describe("create a task", () => {
   });
 });
 
+describe("the browser never talks to the Task API", () => {
+  const source = (path: string) => {
+    try {
+      return readFileSync(resolve(process.cwd(), path), "utf8");
+    } catch {
+      return "";
+    }
+  };
+
+  it("AC-001.3 the create goes through the 'use server' createTaskAction, not a fetch in the form", () => {
+    const actions = source("app/actions.ts");
+    expect(actions.trimStart()).toMatch(/^(["'])use server\1/);
+    expect(actions).toMatch(/export\s+(async\s+)?function\s+createTaskAction|export\s+const\s+createTaskAction/);
+
+    const form = source("app/_components/task-form.tsx");
+    expect(form).toMatch(/^\s*(["'])use client\1/);
+    expect(form).toMatch(/import\s*\{[^}]*\bcreateTaskAction\b[^}]*\}\s*from\s*["'](@\/app\/actions|\.\.\/actions)["']/);
+    expect(form).not.toMatch(/\bfetch\s*\(/);
+    expect(form).not.toContain("TASK_API_URL");
+    expect(form).not.toMatch(/lib\/tasks\/api/);
+  });
+});
+
 describe("browser-side validation", () => {
   it.each([
     ["empty", ""],
@@ -80,7 +106,13 @@ describe("browser-side validation", () => {
     fill(value, "2027-01-15");
     submit();
     await waitFor(() => expect(title()).toHaveAttribute("aria-invalid", "true"));
-    expect(title().getAttribute("aria-describedby")).toBeTruthy();
+    const describedBy = title().getAttribute("aria-describedby") ?? "";
+    expect(describedBy).not.toBe("");
+    const message = describedBy
+      .split(/\s+/)
+      .map((id) => document.getElementById(id))
+      .find((el) => el && (el.textContent ?? "").trim() !== "");
+    expect(message).toBeTruthy();
     expect(title().value).toBe(value);
     expect(due().value).toBe("2027-01-15");
     expect(posts(calls)).toHaveLength(0);
@@ -148,27 +180,32 @@ describe("API answers to the create", () => {
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
   });
 
-  it("AC-001.7 gives up after 5 seconds and shows the save failure", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
+  it(
+    "AC-001.7 gives up after 5 seconds and shows the save failure",
+    async () => {
+      // Real timers: the native AbortSignal.timeout is not driven by fake timers.
+      let signal: AbortSignal | null | undefined;
       process.env.TASK_API_URL = "http://task-api.test";
       vi.stubGlobal(
         "fetch",
         vi.fn(
           (_url: unknown, init?: RequestInit) =>
             new Promise<Response>((_resolve, reject) => {
+              signal = init?.signal;
               init?.signal?.addEventListener("abort", () => reject(init.signal?.reason ?? new Error("aborted")));
             }),
         ),
       );
       await renderBoard();
       fill("Buy milk", "2027-01-15");
+      const started = Date.now();
       submit();
-      await vi.advanceTimersByTimeAsync(5100);
-      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(SAVE_FAILED));
+      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(SAVE_FAILED), { timeout: 8000 });
+      expect(signal).toBeInstanceOf(AbortSignal);
+      expect(signal?.aborted).toBe(true);
+      expect(Date.now() - started).toBeGreaterThanOrEqual(4500);
       expect(title().value).toBe("Buy milk");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+    },
+    15_000,
+  );
 });
