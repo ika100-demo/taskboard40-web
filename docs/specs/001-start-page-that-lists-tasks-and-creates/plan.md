@@ -4,46 +4,41 @@ shape: web-nextjs
 spec_hash: fbfc69669fee
 summary: Start page that reads tasks from the Task API on the server and creates tasks through a Server Action
 tasks:
-  - id: t1
-    title: Shared task validation (title required, non-blank, at most 200 code points)
-    files: [lib/tasks/validate.ts, tests/tasks-validate.test.ts]
-    covers: [AC-001.4]
-    parallel_safe: true
-    depends_on: []
-    done: true
-  - id: t2
-    title: Task API client with 5 s timeout, response mapping and structured logs
-    files: [lib/tasks/types.ts, lib/tasks/api.ts, tests/tasks-api.test.ts, docs/env-vars.md]
-    covers: [AC-001.1, AC-001.2, AC-001.3, AC-001.5, AC-001.6, AC-001.7]
-    parallel_safe: true
-    depends_on: []
-    done: true
-  - id: t3
-    title: createTaskAction Server Action
-    files: [app/actions.ts, tests/actions.test.ts]
-    covers: [AC-001.3, AC-001.4, AC-001.5, AC-001.7]
-    parallel_safe: true
-    depends_on: [t1, t2]
-    done: true
-  - id: t4
-    title: TaskList component (list, empty text, load-failure text)
-    files: [app/_components/task-list.tsx, tests/task-list.test.tsx]
-    covers: [AC-001.1, AC-001.2, AC-001.6]
-    parallel_safe: true
-    depends_on: [t2]
-    done: true
-  - id: t5
-    title: TaskForm client component and contract adapter wiring
-    files: [app/_components/task-form.tsx, tests/task-form.test.tsx, tests/contract/adapter.ts]
-    covers: [AC-001.3, AC-001.4, AC-001.5, AC-001.7]
-    parallel_safe: true
-    depends_on: [t1, t2, t3]
-  - id: t6
-    title: TaskBoard, start page and styles; update page tests, e2e and smoke tests
-    files: [app/_components/task-board.tsx, app/page.tsx, app/globals.css, tests/page.test.tsx, tests/task-board.test.tsx, e2e/home.spec.ts, e2e/smoke.spec.ts]
-    covers: [AC-001.1, AC-001.2, AC-001.3, AC-001.6]
-    parallel_safe: true
-    depends_on: [t2, t4, t5]
+- id: t1
+  title: Shared task validation (title required, non-blank, at most 200 code points)
+  files: [lib/tasks/validate.ts, tests/tasks-validate.test.ts]
+  covers: [AC-001.4]
+  parallel_safe: true
+  depends_on: []
+  done: true
+- id: t2
+  title: Task API client with 5 s timeout, response mapping and structured logs
+  files: [lib/tasks/types.ts, lib/tasks/api.ts, tests/tasks-api.test.ts, docs/env-vars.md]
+  covers: [AC-001.1, AC-001.2, AC-001.3, AC-001.5, AC-001.6, AC-001.7]
+  parallel_safe: true
+  depends_on: []
+  done: true
+- id: t3
+  title: createTaskAction Server Action
+  files: [app/actions.ts, tests/actions.test.ts]
+  covers: [AC-001.3, AC-001.4, AC-001.5, AC-001.7]
+  parallel_safe: true
+  depends_on: [t1, t2]
+  done: true
+- id: t4
+  title: TaskList component (list, empty text, load-failure text)
+  files: [app/_components/task-list.tsx, tests/task-list.test.tsx]
+  covers: [AC-001.1, AC-001.2, AC-001.6]
+  parallel_safe: true
+  depends_on: [t2]
+  done: true
+- id: t6
+  title: TaskBoard, start page and styles; update page tests, e2e and smoke tests
+  files: [app/_components/task-board.tsx, app/page.tsx, app/globals.css, tests/page.test.tsx, tests/task-board.test.tsx, e2e/home.spec.ts,
+    e2e/smoke.spec.ts, app/_components/task-form.tsx, tests/task-form.test.tsx, tests/contract/adapter.ts]
+  covers: [AC-001.1, AC-001.2, AC-001.3, AC-001.6, AC-001.4, AC-001.5, AC-001.7]
+  parallel_safe: true
+  depends_on: [t2, t4, t1, t3]
 ---
 
 # Plan — 001 Start page that lists tasks and creates a task through the Task API
@@ -119,37 +114,10 @@ Levels: t1, t2 → t3, t4 → t5 → t6.
 
 **Done when:** the unit tests and the TaskList-level acceptance tests for AC-001.1, AC-001.2 and AC-001.6 pass.
 
-## t5 — TaskForm and contract adapter
-
-**Files:** app/_components/task-form.tsx, tests/task-form.test.tsx, tests/contract/adapter.ts
-**Covers:** AC-001.3, AC-001.4, AC-001.5, AC-001.7
-**Goal:** the "New task" form with every state from ux.md, and the contract check wired to it.
-
-**Implementation notes:**
-- `"use client"`. Signature: `TaskForm({ onCreated, action = createTaskAction })`.
-- Inputs are controlled, the form has `noValidate`, and submit runs through `onSubmit` with `preventDefault`. Do not use `<form action>`, because React would reset the fields.
-- Elements:
-  - "Title": `name="title"`, no `maxLength`, hint "Required, up to 200 characters." linked by `aria-describedby`
-  - "Due date (optional)": `type="date"`, `name="due_date"`
-  - a field message slot under each field
-  - a `role="alert"` form message above the button
-  - button "Add task"
-  - a `role="status"` `aria-live="polite"` status line
-- On submit:
-  1. Clear all messages and run `validateTask`. On errors, show them, set `aria-invalid` and `aria-describedby`, focus the first invalid field, and stop.
-  2. Otherwise call `action` inside `useTransition`. While pending, the button reads "Adding…" with `disabled` and `aria-disabled`.
-  3. `ok`: call `onCreated(task)`, clear the fields, focus Title, and set the status line to `Task "<title>" added.`
-  4. `invalid`: show the API `msg` word for word at its field(s), keep the values, focus the first invalid field.
-  5. `failed`: show `SAVE_FAILED` in the alert and keep the values.
-- Wire `tests/contract/adapter.ts` as design.md describes: `base`, `validate` via `validateTask`, `showResponse` rendering `TaskForm` with `fetch` stubbed and `TASK_API_URL` set.
-- Unit tests use a stub `action` prop for each result kind, plus the pending state and focus.
-
-**Done when:** `tests/contract.test.ts` passes (10 cases: 6 validation, 3 response, 1 unlisted), and the form-level acceptance tests for AC-001.3, AC-001.4, AC-001.5 and AC-001.7 pass.
-
 ## t6 — TaskBoard, start page and styles
 
-**Files:** app/_components/task-board.tsx, app/page.tsx, app/globals.css, tests/page.test.tsx, tests/task-board.test.tsx, e2e/home.spec.ts, e2e/smoke.spec.ts
-**Covers:** AC-001.1, AC-001.2, AC-001.3, AC-001.6
+**Files:** app/_components/task-board.tsx, app/page.tsx, app/globals.css, tests/page.test.tsx, tests/task-board.test.tsx, e2e/home.spec.ts, e2e/smoke.spec.ts, app/_components/task-form.tsx, tests/task-form.test.tsx, tests/contract/adapter.ts
+**Covers:** AC-001.1, AC-001.2, AC-001.3, AC-001.6, AC-001.4, AC-001.5, AC-001.7
 **Goal:** replace the template landing page with the task page from ux.md S1, with the list updating in place after a create.
 
 **Implementation notes:**
@@ -176,3 +144,31 @@ Levels: t1, t2 → t3, t4 → t5 → t6.
   - add a `@smoke @writes` test that creates `smoke-<uuid>` (no due date) and expects it in the list without a reload
 
 **Done when:** `devbox run ci` passes (coverage ≥ 80% on `app/**`), and the page-level acceptance tests for AC-001.1, AC-001.2, AC-001.3 and AC-001.6 pass.
+
+**Merged from t5 — TaskForm client component and contract adapter wiring** (t5's form-level acceptance tests render TaskBoard (t6's file) so they can only pass once t6 lands; the split was a plan mistake):
+
+**Files:** app/_components/task-form.tsx, tests/task-form.test.tsx, tests/contract/adapter.ts
+**Covers:** AC-001.3, AC-001.4, AC-001.5, AC-001.7
+**Goal:** the "New task" form with every state from ux.md, and the contract check wired to it.
+
+**Implementation notes:**
+- `"use client"`. Signature: `TaskForm({ onCreated, action = createTaskAction })`.
+- Inputs are controlled, the form has `noValidate`, and submit runs through `onSubmit` with `preventDefault`. Do not use `<form action>`, because React would reset the fields.
+- Elements:
+  - "Title": `name="title"`, no `maxLength`, hint "Required, up to 200 characters." linked by `aria-describedby`
+  - "Due date (optional)": `type="date"`, `name="due_date"`
+  - a field message slot under each field
+  - a `role="alert"` form message above the button
+  - button "Add task"
+  - a `role="status"` `aria-live="polite"` status line
+- On submit:
+  1. Clear all messages and run `validateTask`. On errors, show them, set `aria-invalid` and `aria-describedby`, focus the first invalid field, and stop.
+  2. Otherwise call `action` inside `useTransition`. While pending, the button reads "Adding…" with `disabled` and `aria-disabled`.
+  3. `ok`: call `onCreated(task)`, clear the fields, focus Title, and set the status line to `Task "<title>" added.`
+  4. `invalid`: show the API `msg` word for word at its field(s), keep the values, focus the first invalid field.
+  5. `failed`: show `SAVE_FAILED` in the alert and keep the values.
+- Wire `tests/contract/adapter.ts` as design.md describes: `base`, `validate` via `validateTask`, `showResponse` rendering `TaskForm` with `fetch` stubbed and `TASK_API_URL` set.
+- Unit tests use a stub `action` prop for each result kind, plus the pending state and focus.
+
+**Done when:** `tests/contract.test.ts` passes (10 cases: 6 validation, 3 response, 1 unlisted), and the form-level acceptance tests for AC-001.3, AC-001.4, AC-001.5 and AC-001.7 pass.
+
