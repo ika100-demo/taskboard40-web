@@ -97,10 +97,10 @@ describe("the browser never talks to the Task API", () => {
 
 describe("browser-side validation", () => {
   it.each([
-    ["empty", ""],
-    ["whitespace-only", "   "],
-    ["longer than 200 characters", "x".repeat(201)],
-  ])("AC-001.4 %s title shows a message at the title field, keeps values, sends no POST", async (_n, value) => {
+    ["empty", "", "Enter a title."],
+    ["whitespace-only", "   ", "Enter a title."],
+    ["longer than 200 characters", "x".repeat(201), "The title can be at most 200 characters."],
+  ])("AC-001.4 %s title shows a message at the title field, keeps values, sends no POST", async (_n, value, text) => {
     const calls = stubApi(() => json({ id: "x", title: "x", due_date: null }, 201));
     await renderBoard();
     fill(value, "2027-01-15");
@@ -111,8 +111,9 @@ describe("browser-side validation", () => {
     const message = describedBy
       .split(/\s+/)
       .map((id) => document.getElementById(id))
-      .find((el) => el && (el.textContent ?? "").trim() !== "");
+      .find((el) => el?.textContent?.trim() === text);
     expect(message).toBeTruthy();
+    expect(message).toHaveAttribute("data-field-message", "title");
     expect(title().value).toBe(value);
     expect(due().value).toBe("2027-01-15");
     expect(posts(calls)).toHaveLength(0);
